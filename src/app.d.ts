@@ -1,32 +1,18 @@
-// See https://svelte.dev/docs/kit/types#app.d.ts
-// for information about these interfaces
-declare global {
-  const __APP_VERSION__: string;
+import type { Auth } from '$lib/server/auth/index.js';
 
-  namespace App {
-    // interface Error {}
-    interface Locals {
-      user: {
-        id: string;
-        email: string;
-        name: string;
-      } | null;
-      session: {
-        id: string;
-        userId: string;
-        expiresAt: Date;
-      } | null;
-    }
-    interface PageData {
-      user?: {
-        id: string;
-        email: string;
-        name: string;
-      } | null;
-    }
-    // interface PageState {}
-    // interface Platform {}
-  }
+type Session = Auth['$Infer']['Session'];
+
+declare global {
+	namespace App {
+		interface Locals {
+			user: Session['user'] | null;
+			session: Session['session'] | null;
+		}
+	}
+
+	interface Window {
+		EXCALIDRAW_ASSET_PATH?: string | string[];
+	}
 }
 
 export {};

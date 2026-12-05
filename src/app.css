@@ -1,137 +1,628 @@
-:root,
-:root[data-theme="dark"] {
-  --primaryText: hsl(0, 0%, 90%);
-  --secondaryText: hsl(0, 0%, 60%);
-  --backgroundDark: hsl(0, 0%, 0%);
-  --background: hsla(0, 0%, 5%, 0.5);
-  --backgroundTextContrastShadow: hsla(0, 0%, 5%, 0.25);
-  --backgroundLight: hsl(0, 0%, 10%);
-  --borderColor: hsla(0, 0%, 15%, 0.9);
-  --borderHoverColor: hsla(0, 0%, 25%, 0.9);
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn-svelte/tailwind.css';
+@import '@fontsource-variable/inter';
 
-  --app-bg: var(--backgroundDark);
-  --app-text: var(--primaryText);
-  --app-text-muted: var(--secondaryText);
-
-  --surface-1: var(--background);
-  --surface-2: var(--backgroundLight);
-  --surface-inset: var(--background);
-
-  --border-1: var(--borderColor);
-  --border-2: var(--borderHoverColor);
-
-  --button-bg: var(--backgroundLight);
-  --button-bg-hover: hsla(0, 0%, 20%, 0.9);
-  --button-text: var(--primaryText);
-
-  --accent: hsl(217 92% 62%);
-  --accent-strong: hsl(217 92% 70%);
-  --danger: hsl(0 78% 63%);
-
-  --canvas-bg: hsl(0 0% 7%);
-  --canvas-grid: hsla(0 0% 100% / 0.08);
-  --handle-fill: hsl(0 0% 92%);
-
-  --shadow-highlight: hsla(0, 0%, 100%, 15%);
-  --shadow-dark: hsla(0, 0%, 0%, 0.3);
-  --shadow-mid: hsla(0, 0%, 0%, 15%);
-  --shadow-s:
-    inset 0 0.0625rem 0.125rem var(--shadow-highlight),
-    0 0.0625rem 0.125rem var(--shadow-dark),
-    0 0.125rem 0.25rem var(--shadow-mid);
-  --shadow-m:
-    inset 0 0.0625rem 0.125rem var(--shadow-highlight),
-    0 0.125rem 0.25rem var(--shadow-dark), 0 0.25rem 0.5rem var(--shadow-mid);
-  --shadow-l:
-    inset 0 0.0625rem 0.125rem var(--shadow-highlight),
-    0 0.25rem 0.375rem var(--shadow-dark), 0 0.375rem 0.625rem var(--shadow-mid);
-  --glass-blur: 0.875rem;
-
-  --success: hsl(108, 60%, 57%);
-  --successSecondary: hsl(108, 60%, 17%);
-  --warning: hsl(39, 100%, 50%);
-  --warningSecondary: hsl(39, 100%, 10%);
-  --error: hsl(0, 80%, 60%);
-  --errorSecondary: hsl(0, 80%, 20%);
-  --info: hsl(204, 100%, 50%);
-  --infoSecondary: hsl(204, 100%, 15%);
-
-  --cellSize: 8rem;
-  --cellGap: 1rem;
-}
-
-:root[data-theme="light"] {
-  --primaryText: hsl(222 47% 11%);
-  --secondaryText: hsl(215 16% 40%);
-  --backgroundDark: hsl(0 0% 100% / 0.92);
-  --background: hsl(220 14% 96% / 0.72);
-  --backgroundTextContrastShadow: hsla(222, 35%, 12%, 0.18);
-  --backgroundLight: hsl(210 40% 98% / 0.98);
-  --borderColor: hsl(215 20% 84% / 0.95);
-  --borderHoverColor: hsl(215 18% 74% / 0.95);
-
-  --app-bg: hsl(210 30% 97%);
-  --app-text: hsl(222 47% 11%);
-  --app-text-muted: hsl(215 16% 40%);
-
-  --surface-1: var(--background);
-  --surface-2: var(--backgroundLight);
-  --surface-inset: var(--background);
-
-  --border-1: hsl(215 20% 84% / 0.95);
-  --border-2: hsl(215 18% 74% / 0.95);
-
-  --button-bg: hsl(210 35% 96%);
-  --button-bg-hover: hsl(210 35% 92%);
-  --button-text: hsl(222 47% 11%);
-
-  --accent: hsl(217 91% 53%);
-  --accent-strong: hsl(217 91% 45%);
-  --danger: hsl(0 72% 53%);
-
-  --canvas-bg: hsl(0 0% 100%);
-  --canvas-grid: hsl(210 20% 90%);
-  --handle-fill: hsl(0 0% 100%);
-
-  --shadow-highlight: hsla(0, 0%, 100%, 0.9);
-  --shadow-dark: hsla(222, 35%, 12%, 0.12);
-  --shadow-mid: hsla(222, 35%, 12%, 0.08);
-  --glass-blur: 0.625rem;
-}
+@custom-variant dark (&:is(.dark *));
 
 :root {
-  --z-board-content: 1;
-  --z-overlay: 10;
-  --z-overlay-popup: 11;
-  --z-static-actions: 30;
-  --z-static-toolbar: 30;
-  --z-static-layers: 40;
-  --z-static-title: 50;
-  --z-static-status: 60;
-
-  min-height: 100%;
-  color-scheme: dark light;
-  background-color: var(--app-bg);
-  color: var(--app-text);
+	--background: oklch(0.98 0.002 60);
+	--foreground: oklch(0.26 0.004 60);
+	--card: oklch(1 0 0);
+	--card-foreground: oklch(0.26 0.004 60);
+	--popover: oklch(1 0 0);
+	--popover-foreground: oklch(0.26 0.004 60);
+	--primary: oklch(0.27 0.004 60);
+	--primary-foreground: oklch(0.985 0.002 60);
+	--secondary: oklch(0.945 0.003 60);
+	--secondary-foreground: oklch(0.27 0.004 60);
+	--muted: oklch(0.945 0.003 60);
+	--muted-foreground: oklch(0.5 0.008 60);
+	--accent: oklch(0.93 0.004 60);
+	--accent-foreground: oklch(0.27 0.004 60);
+	--destructive: oklch(0.54 0.225 27.3);
+	--info: oklch(0.546 0.215 262.881);
+	--info-foreground: oklch(0.488 0.243 264.376);
+	--success: oklch(0.627 0.194 149.214);
+	--success-foreground: oklch(0.5 0.125 150.069);
+	--warning: oklch(0.666 0.179 58.318);
+	--warning-foreground: oklch(0.53 0.155 48.998);
+	--border: oklch(0.905 0.004 60);
+	--input: oklch(0.76 0.006 60);
+	--ring: oklch(0.58 0.008 60);
+	--chart-1: oklch(0.623 0.188 259.815);
+	--chart-2: oklch(0.627 0.194 149.214);
+	--chart-3: oklch(0.646 0.222 41.116);
+	--chart-4: oklch(0.6 0.118 184.704);
+	--chart-5: oklch(0.627 0.265 303.9);
+	--chart-other: oklch(0.65 0.006 60);
+	--radius: 0.45rem;
+	--sidebar: oklch(0.96 0.003 60);
+	--sidebar-foreground: oklch(0.26 0.004 60);
+	--sidebar-primary: oklch(0.27 0.004 60);
+	--sidebar-primary-foreground: oklch(0.985 0.002 60);
+	--sidebar-accent: oklch(0.92 0.004 60);
+	--sidebar-accent-foreground: oklch(0.27 0.004 60);
+	--sidebar-border: oklch(0.905 0.004 60);
+	--sidebar-ring: oklch(0.58 0.008 60);
 }
 
-* {
-  box-sizing: border-box;
+.dark {
+	--background: oklch(0.16 0.002 60);
+	--foreground: oklch(0.9 0.002 60);
+	--card: oklch(0.205 0.0025 60);
+	--card-foreground: oklch(0.9 0.002 60);
+	--popover: oklch(0.225 0.0025 60);
+	--popover-foreground: oklch(0.9 0.002 60);
+	--primary: oklch(0.94 0.002 60);
+	--primary-foreground: oklch(0.18 0.002 60);
+	--secondary: oklch(0.235 0.003 60);
+	--secondary-foreground: oklch(0.9 0.002 60);
+	--muted: oklch(0.235 0.003 60);
+	--muted-foreground: oklch(0.68 0.006 60);
+	--accent: oklch(0.275 0.003 60);
+	--accent-foreground: oklch(0.9 0.002 60);
+	--destructive: oklch(0.704 0.191 22.216);
+	--info: oklch(0.623 0.188 259.815);
+	--info-foreground: oklch(0.708 0.155 261.343);
+	--success: oklch(0.696 0.17 162.48);
+	--success-foreground: oklch(0.765 0.177 163.223);
+	--warning: oklch(0.828 0.189 84.429);
+	--warning-foreground: oklch(0.828 0.189 84.429);
+	--border: oklch(0.9 0.002 60 / 10%);
+	--input: oklch(0.9 0.002 60 / 28%);
+	--ring: oklch(0.56 0.006 60);
+	/* Lifted from shadcn's 0.488 blue, which sat heavy and dim on dark cards. */
+	--chart-1: oklch(0.62 0.19 262);
+	--chart-2: oklch(0.696 0.17 162.48);
+	--chart-3: oklch(0.769 0.188 70.08);
+	/* Purple rather than teal: teal sat too close to --chart-2 green in stacked charts. */
+	--chart-4: oklch(0.65 0.2 303);
+	--chart-5: oklch(0.645 0.246 16.439);
+	--chart-other: oklch(0.58 0.004 60);
+	--sidebar: oklch(0.125 0.002 60);
+	--sidebar-foreground: oklch(0.9 0.002 60);
+	--sidebar-primary: oklch(0.88 0.002 60);
+	--sidebar-primary-foreground: oklch(0.18 0.002 60);
+	--sidebar-accent: oklch(0.215 0.003 60);
+	--sidebar-accent-foreground: oklch(0.9 0.002 60);
+	--sidebar-border: oklch(0.9 0.002 60 / 10%);
+	--sidebar-ring: oklch(0.56 0.006 60);
 }
 
-body {
-  margin: 0;
-  padding: 0;
-  min-height: 100vh;
-  background-color: var(--app-bg);
-  color: var(--app-text);
-  font-family: Inter, system-ui, sans-serif;
+@theme inline {
+	--font-sans: 'Inter Variable', sans-serif;
+	--color-sidebar-ring: var(--sidebar-ring);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar: var(--sidebar);
+	--color-chart-other: var(--chart-other);
+	--color-chart-5: var(--chart-5);
+	--color-chart-4: var(--chart-4);
+	--color-chart-3: var(--chart-3);
+	--color-chart-2: var(--chart-2);
+	--color-chart-1: var(--chart-1);
+	--color-ring: var(--ring);
+	--color-input: var(--input);
+	--color-border: var(--border);
+	--color-destructive: var(--destructive);
+	--color-info: var(--info);
+	--color-info-foreground: var(--info-foreground);
+	--color-success: var(--success);
+	--color-success-foreground: var(--success-foreground);
+	--color-warning: var(--warning);
+	--color-warning-foreground: var(--warning-foreground);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-accent: var(--accent);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-muted: var(--muted);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-secondary: var(--secondary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-primary: var(--primary);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-popover: var(--popover);
+	--color-card-foreground: var(--card-foreground);
+	--color-card: var(--card);
+	--color-foreground: var(--foreground);
+	--color-background: var(--background);
+	--radius-sm: calc(var(--radius) * 0.6);
+	--radius-md: calc(var(--radius) * 0.8);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) * 1.33);
+	--radius-2xl: calc(var(--radius) * 1.78);
+	--radius-3xl: calc(var(--radius) * 2.22);
+	--radius-4xl: calc(var(--radius) * 2.67);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: 180ms;
-    animation-timing-function: ease;
-  }
+@layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
+	body {
+		@apply bg-background text-foreground;
+		overflow: hidden;
+	}
+	html {
+		@apply font-sans;
+	}
+
+	/*
+	 * Tailwind 4's preflight no longer gives buttons a pointer cursor, so restore it for
+	 * everything clickable (native controls, ARIA widgets from bits-ui, labels wrapping a
+	 * toggle). `:where()` keeps specificity at zero so `cursor-*` utilities still win.
+	 */
+	:where(
+		button,
+		summary,
+		select,
+		input:is(
+			[type='checkbox'],
+			[type='radio'],
+			[type='file'],
+			[type='color'],
+			[type='range'],
+			[type='button'],
+			[type='submit'],
+			[type='reset']
+		),
+		[role='button'],
+		[role='tab'],
+		[role='switch'],
+		[role='checkbox'],
+		[role='radio'],
+		[role='option'],
+		[role='menuitem'],
+		[role='menuitemcheckbox'],
+		[role='menuitemradio'],
+		label:has(
+			input:is([type='checkbox'], [type='radio']):not(:disabled),
+			[role='switch']:not(:disabled),
+			[role='checkbox']:not(:disabled)
+		)
+	) {
+		cursor: pointer;
+	}
+	:where(button, select, input):disabled,
+	:where(
+		[role='button'],
+		[role='tab'],
+		[role='switch'],
+		[role='checkbox'],
+		[role='radio'],
+		[role='option'],
+		[role='menuitem'],
+		[role='menuitemcheckbox'],
+		[role='menuitemradio']
+	):is([aria-disabled='true'], [data-disabled]) {
+		cursor: not-allowed;
+	}
+
+	/* Thin scrollbars that appear on hover */
+	::-webkit-scrollbar {
+		width: 8px;
+		height: 8px;
+	}
+	::-webkit-scrollbar-track {
+		background: transparent;
+	}
+	::-webkit-scrollbar-thumb {
+		background: var(--muted-foreground);
+		border-radius: 4px;
+		transition: background 0.2s ease;
+	}
+	::-webkit-scrollbar-thumb:hover {
+		background: var(--foreground);
+	}
+}
+
+/*
+ * Excalidraw, tuned to the app's neutral palette and type. Only the UI chrome
+ * changes; drawing colours stay Excalidraw's own.
+ */
+.excalidraw.excalidraw {
+	--ui-font: 'Inter Variable', system-ui, sans-serif;
+	--color-primary: oklch(0.42 0.006 60);
+	--color-primary-darker: oklch(0.34 0.006 60);
+	--color-primary-darkest: oklch(0.27 0.004 60);
+	--color-primary-hover: oklch(0.36 0.006 60);
+	--color-primary-light: oklch(0.92 0.004 60);
+	--color-primary-light-darker: oklch(0.88 0.004 60);
+	--color-surface-primary-container: oklch(0.92 0.004 60);
+	--color-on-primary-container: oklch(0.27 0.004 60);
+	/* Excalidraw's lavender-tinted surfaces, as warm neutrals. */
+	--color-surface-high: oklch(0.945 0.003 60);
+	--color-surface-mid: oklch(0.965 0.002 60);
+	--color-surface-low: oklch(0.935 0.003 60);
+	--color-brand-hover: oklch(0.36 0.006 60);
+	--color-brand-active: oklch(0.3 0.005 60);
+	--island-bg-color: var(--card);
+	--popup-bg-color: var(--popover);
+	--sidebar-bg-color: var(--card);
+	--default-bg-color: var(--background);
+}
+
+.excalidraw.excalidraw.theme--dark {
+	--color-primary: oklch(0.82 0.004 60);
+	--color-primary-darker: oklch(0.88 0.003 60);
+	--color-primary-darkest: oklch(0.93 0.002 60);
+	--color-primary-hover: oklch(0.86 0.003 60);
+	--color-primary-light: oklch(0.32 0.004 60);
+	--color-primary-light-darker: oklch(0.36 0.004 60);
+	--color-surface-primary-container: oklch(0.32 0.004 60);
+	--color-on-primary-container: oklch(0.93 0.002 60);
+	--color-surface-high: oklch(0.3 0.004 60);
+	--color-surface-mid: oklch(0.2 0.003 60);
+	--color-surface-low: oklch(0.25 0.003 60);
+	--color-brand-hover: oklch(0.86 0.003 60);
+	--color-brand-active: oklch(0.9 0.003 60);
+	/* A step above the dark canvas, so the toolbar and panels read as surfaces. */
+	--island-bg-color: oklch(0.255 0.003 60);
+	--popup-bg-color: var(--popover);
+	--sidebar-bg-color: var(--card);
+	--default-bg-color: var(--background);
+}
+
+/* Controls the board page renders into Excalidraw's top-right slot. */
+.board-name,
+.board-share {
+	height: 2.25rem;
+	box-shadow: var(--shadow-island);
+	transition: background-color 0.15s;
+}
+.board-name {
+	background: var(--island-bg-color);
+	color: var(--text-primary-color);
+	font-weight: 500;
+}
+.board-name:hover {
+	background: var(--button-hover-bg, var(--color-surface-high));
+}
+.board-share {
+	background: var(--island-bg-color);
+	color: var(--text-primary-color);
+	font-weight: 500;
+}
+.board-share:hover {
+	background: var(--color-surface-high);
+}
+.excalidraw.theme--dark .board-share {
+	box-shadow: var(--shadow-island), 0 0 0 1px oklch(1 0 0 / 14%);
+}
+/* Connection trouble: a tinted, bordered pill that holds up on any canvas colour.
+   Desktop: under the top-right controls. Phones: centred under the toolbar. */
+.board-status {
+	position: absolute;
+	z-index: 10;
+	top: 4.25rem;
+	right: 1rem;
+	color: oklch(0.36 0.09 60);
+	background: oklch(0.97 0.04 85);
+	border: 1px solid oklch(0.88 0.08 85);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 12px rgb(0 0 0 / 0.08);
+}
+.board-status {
+	font-size: 0.8125rem;
+}
+.board-status-hint {
+	font-weight: 400;
+	opacity: 0.85;
+}
+@media (max-width: 730px) {
+	.board-status {
+		right: auto;
+		left: 50%;
+		transform: translateX(-50%);
+	}
+}
+.dark .board-status {
+	color: oklch(0.85 0.12 85);
+	background: oklch(0.3 0.05 75);
+	border-color: oklch(0.42 0.07 75);
+}
+.board-status-dot {
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: 999px;
+	background: oklch(0.75 0.17 70);
+	animation: board-status-pulse 1.6s ease-in-out infinite;
+}
+@keyframes board-status-pulse {
+	50% {
+		opacity: 0.55;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.board-status-dot {
+		animation: none;
+	}
+}
+.board-name:focus-visible,
+.board-share:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+/* Welcome screen on an empty board: app type and tokens instead of the hand-drawn grey. */
+.excalidraw.excalidraw .welcome-screen-center__heading {
+	display: flex;
+	max-width: 26rem;
+	flex-direction: column;
+	gap: 0.5rem;
+	font-family: var(--ui-font);
+	font-size: 0.9375rem;
+	line-height: 1.5;
+	color: color-mix(in oklch, var(--foreground) 68%, transparent);
+}
+.board-welcome-heading {
+	font-size: 1.375rem;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	color: var(--foreground);
+}
+.excalidraw.excalidraw .welcome-screen-menu {
+	width: max-content;
+	margin-inline: auto;
+	margin-top: -1rem;
+}
+.excalidraw.excalidraw .welcome-screen-menu-item__shortcut {
+	display: none;
+}
+/* The welcome action, as an outline button in Excalidraw's rounded-lg shape (like all on-canvas UI). */
+.excalidraw.excalidraw .welcome-screen-menu-item {
+	min-width: 0;
+	max-width: none;
+	height: 2.5rem;
+	padding: 0 1.125rem 0 0.875rem;
+	border: 1px solid var(--border);
+	border-radius: 0.5rem;
+	background: var(--background);
+	box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+	font-family: var(--ui-font);
+	font-weight: 500;
+	color: var(--foreground);
+	grid-template-columns: calc(var(--default-icon-size) + 0.25rem) 1fr;
+}
+.excalidraw.excalidraw.excalidraw.theme--dark .welcome-screen-menu-item {
+	border-color: oklch(1 0 0 / 24%);
+	background: var(--island-bg-color);
+	color: var(--foreground);
+}
+.excalidraw.excalidraw .welcome-screen-menu-item__text,
+.excalidraw.excalidraw .welcome-screen-menu-item__icon {
+	color: inherit;
+}
+.excalidraw.excalidraw .welcome-screen-menu-item:hover,
+.excalidraw.excalidraw .welcome-screen-menu-item:focus-visible {
+	color: var(--foreground);
+	background: var(--accent);
+}
+.excalidraw.excalidraw .welcome-screen-menu-item__text {
+	font-size: 0.875rem;
+}
+.excalidraw.excalidraw .welcome-screen-menu-item:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 1px;
+}
+/* The hand-drawn hints and the canvas tips, one step darker so they stay readable. */
+.excalidraw.excalidraw .welcome-screen-decor {
+	color: var(--muted-foreground);
+}
+/* Excalidraw's per-tool tips under the toolbar: noise for a shared board. */
+.excalidraw.excalidraw .HintViewer {
+	display: none;
+}
+/* Excalidraw's Library button, matched to the board-name pill beside it. */
+.excalidraw.excalidraw .sidebar-trigger {
+	height: 2.25rem;
+	border-radius: 0.5rem;
+	background-color: var(--island-bg-color);
+	box-shadow: var(--shadow-island);
+	color: var(--foreground);
+	font-size: 0.8125rem;
+	letter-spacing: 0;
+}
+/* The board name floats beside Excalidraw's main-menu button (desktop only; phones
+   reach rename through the menu). It sits outside .excalidraw, so it carries its own
+   surface styles. */
+.board-title {
+	position: absolute;
+	z-index: 4;
+	/* Matches the main-menu button once the top bar is centred (see below). */
+	top: calc(1rem + 4px);
+	left: calc(1rem + 2.25rem + 0.5rem);
+	max-width: min(18rem, calc(25vw - 3rem));
+	background: var(--card);
+	color: var(--foreground);
+	/* Excalidraw's island shadow, to match the menu button beside it. */
+	box-shadow:
+		0 0 0.93px 0 rgb(0 0 0 / 0.17),
+		0 0 3.13px 0 rgb(0 0 0 / 0.08),
+		0 7px 14px 0 rgb(0 0 0 / 0.05);
+}
+.board-title:hover {
+	background: var(--accent);
+}
+.dark .board-title {
+	background: oklch(0.255 0.003 60);
+	box-shadow: 0 0 0 1px oklch(1 0 0 / 14%), 0 1px 3px rgb(0 0 0 / 0.3);
+}
+.dark .board-title:hover {
+	background: oklch(0.29 0.004 60);
+}
+.board-title-edit {
+	display: flex;
+	color: var(--muted-foreground);
+	opacity: 0.85;
+	transition: opacity 0.15s;
+}
+.board-title-edit svg {
+	width: 14px;
+	height: 14px;
+}
+.board-title:hover .board-title-edit,
+.board-title:focus-visible .board-title-edit {
+	opacity: 1;
+}
+/* Phones: a small centred label under Excalidraw's full-width toolbar. */
+@media (max-width: 730px) {
+	.board-title {
+		top: 4.5rem;
+		left: 50%;
+		transform: translateX(-50%);
+		height: 2rem;
+		max-width: calc(100vw - 7rem);
+		font-size: 0.8125rem;
+	}
+	.board-status {
+		top: 7rem;
+	}
+}
+/* Library: icon only, so the right-hand cluster stays compact. */
+.excalidraw.excalidraw .sidebar-trigger__label-element {
+	display: none;
+}
+.excalidraw.excalidraw.theme--dark .sidebar-trigger {
+	box-shadow: var(--shadow-island), 0 0 0 1px oklch(1 0 0 / 14%);
+}
+.excalidraw.excalidraw .sidebar-trigger:hover {
+	background-color: var(--color-surface-high);
+}
+.excalidraw.excalidraw .UserList {
+	margin-right: 0.25rem;
+}
+.excalidraw.excalidraw .UserList .Avatar {
+	box-shadow:
+		0 0 0 2px var(--island-bg-color),
+		0 0 0 3px color-mix(in oklch, var(--foreground) 12%, transparent) !important;
+}
+.excalidraw.excalidraw .welcome-screen-menu-item__shortcut {
+	color: var(--muted-foreground);
+	opacity: 0.8;
+}
+
+/* Room for two collaborator avatars before Excalidraw collapses them into "+N" (it fits
+   floor(width / 38)). The right-hand cluster stays narrow enough that the centred
+   toolbar doesn't shift when someone joins. */
+.excalidraw .UserList__wrapper {
+	min-width: 80px;
+}
+
+/*
+ * Tailwind's preflight (in @layer base) fills gaps Excalidraw leaves to browser
+ * defaults: buttons inherit 16px text instead of the UA's ~13px, and <hr> loses
+ * its margin. Restore those for Excalidraw's context menu, and give its
+ * separator a themed colour instead of the hardcoded light grey.
+ */
+.excalidraw.excalidraw .context-menu {
+	padding: 0.375rem;
+	border-radius: 0.75rem;
+	border-color: var(--border);
+	background-color: var(--popover);
+	box-shadow:
+		0 10px 30px -10px rgb(0 0 0 / 0.25),
+		0 2px 6px -2px rgb(0 0 0 / 0.12);
+}
+.excalidraw.excalidraw .context-menu-item {
+	font-size: 0.875rem;
+	line-height: 1.5;
+	/* Same row height (2.25rem) and inset as the main menu's items. */
+	min-height: 2.25rem;
+	margin: 1px;
+	width: calc(100% - 2px);
+	padding: 0.375rem 0.625rem 0.375rem 0.75rem;
+	border-radius: 0.5rem;
+	color: var(--popover-foreground);
+}
+/* Neutral hover like the app's dropdowns, instead of Excalidraw's bright blue. */
+.excalidraw.excalidraw .context-menu-item:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+.excalidraw.excalidraw .context-menu-item:hover,
+.excalidraw.excalidraw .context-menu-item:focus-visible {
+	color: var(--popover-foreground);
+	/* Same neutral hover as the main menu. */
+	background-color: color-mix(in oklch, var(--foreground) 9%, transparent);
+}
+.excalidraw.excalidraw .context-menu-item .context-menu-item__shortcut {
+	font-size: 0.8125rem;
+	color: color-mix(in oklch, var(--foreground) 78%, transparent);
+	opacity: 1;
+}
+.excalidraw.excalidraw .context-menu-item.dangerous .context-menu-item__label,
+.excalidraw.excalidraw .context-menu-item:hover.dangerous .context-menu-item__label {
+	color: var(--destructive);
+}
+.excalidraw.excalidraw .context-menu-item:hover.dangerous {
+	background-color: color-mix(in oklch, var(--destructive) 12%, transparent);
+}
+.excalidraw.excalidraw .context-menu-item-separator {
+	margin: 0.25rem 0.5rem;
+	border-top: 1px solid var(--border);
+}
+
+/* Excalidraw hardcodes a lavender hover for its dark menu buttons. */
+.excalidraw.excalidraw.excalidraw.theme--dark .App-menu__left,
+.excalidraw.excalidraw.excalidraw.theme--dark .App-mobile-menu {
+	--button-hover-bg: oklch(0.3 0.004 60);
+}
+
+/* Main menu details: readable shortcut hints, framed background swatches, and a
+   danger cue on the one destructive item. */
+.excalidraw.excalidraw .dropdown-menu-item__shortcut,
+.excalidraw.excalidraw .dropdown-menu .dropdown-menu-item__shortcut--orphaned,
+.excalidraw.excalidraw .context-menu-item .context-menu-item__shortcut {
+	opacity: 1;
+	color: color-mix(in oklch, var(--foreground) 78%, transparent);
+}
+.excalidraw.excalidraw .dropdown-menu .dropdown-menu-container {
+	border-radius: 0.75rem;
+}
+.excalidraw.excalidraw .dropdown-menu .dropdown-menu-item:hover,
+.excalidraw.excalidraw .dropdown-menu .dropdown-menu-item--hovered {
+	background-color: color-mix(in oklch, var(--foreground) 9%, transparent) !important;
+}
+.excalidraw.excalidraw .dropdown-menu .dropdown-menu-item:focus-visible,
+.excalidraw.excalidraw .context-menu-item:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: -2px;
+}
+.excalidraw.excalidraw .dropdown-menu .color-picker__button {
+	border-color: color-mix(in oklch, var(--foreground) 22%, transparent);
+}
+.excalidraw.excalidraw .dropdown-menu [data-testid='clear-canvas-button']:hover,
+.excalidraw.excalidraw .dropdown-menu [data-testid='clear-canvas-button']:focus-visible {
+	color: var(--destructive);
+	background: color-mix(in oklch, var(--destructive) 9%, transparent) !important;
+}
+/* Main menu: the "Canvas background" label and swatches (inline-styled by Excalidraw)
+   aligned with the item text, with a little air above the group. Both menus share
+   one text weight. */
+.excalidraw.excalidraw .dropdown-menu-container div[style*='margin-top: 0.5rem'] {
+	margin-top: 0.75rem !important;
+	/* Lines the label and swatches up with the item labels (past the icon column). */
+	padding-inline: 2.25rem 0.5rem;
+}
+.excalidraw.excalidraw .dropdown-menu-container div[style*='margin-top: 0.5rem'] > div[style*='font-size'] {
+	padding-inline: 0;
+	margin-bottom: 0.625rem !important;
+	color: color-mix(in oklch, var(--foreground) 78%, transparent);
+}
+.excalidraw.excalidraw .dropdown-menu-container div[style*='margin-top: 0.5rem'] > div[style*='padding'] {
+	padding: 0 !important;
+}
+.excalidraw.excalidraw .dropdown-menu .dropdown-menu-item-base {
+	font-weight: 400;
+	color: var(--popover-foreground);
+}
+
+/* Excalidraw's toolbar island is 44px tall and the buttons beside it 36px, all
+   top-aligned. Centre the top bar's columns so their middles line up. */
+.excalidraw.excalidraw .App-menu_top {
+	align-items: center;
 }

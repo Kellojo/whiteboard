@@ -1,16 +1,34 @@
-FROM node:25-alpine
+# syntax=docker/dockerfile:1
 
+# Production dependencies for the target platform (includes the native better-sqlite3 build).
+FROM node:24-slim AS deps
 WORKDIR /app
+RUN corepack enable pnpm
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile --prod
 
-COPY package*.json ./
-RUN npm ci
-
+# The build output is plain JavaScript, so build on the runner's own platform.
+FROM --platform=$BUILDPLATFORM node:24-slim AS build
+WORKDIR /app
+RUN corepack enable pnpm
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN pnpm install --frozen-lockfile
 COPY . .
-RUN npm run build && npm prune --omit=dev
+RUN pnpm build
 
-ENV NODE_ENV=production
-
+FROM node:24-slim AS runtime
+WORKDIR /app
+ENV NODE_ENV=production \
+    DATA_DIR=/data \
+    PORT=3000
+RUN groupadd -r app && useradd -r -g app app && mkdir -p /data && chown app:app /data
+COPY package.json ./
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=build /app/build ./build
+COPY server.js ./
+COPY migrations ./migrations
+VOLUME ["/data"]
 EXPOSE 3000
-VOLUME ["/app/.whiteboards"]
-
-CMD ["node", "build"]
+USER app
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "server.js"]

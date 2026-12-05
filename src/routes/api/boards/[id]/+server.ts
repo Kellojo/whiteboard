@@ -1,93 +1,47 @@
-import { json } from "@sveltejs/kit";
-import type { RequestHandler } from "./$types";
-import {
-  deleteBoard,
-  readBoardById,
-  renameBoard,
-  saveBoardPayload,
-} from "$lib/server/boardsStore";
-import type { BoardJSON } from "$lib/whiteboard/domain/Board";
+import { error, json } from '@sveltejs/kit';
+import { getDb } from '$lib/server/db/index.js';
+import { deleteBoard, getBoardSummary, moveBoard, renameBoard } from '$lib/server/boards/repo.js';
+import { getFolder } from '$lib/server/boards/folders.js';
+import { registry } from '$lib/server/collab/rooms.js';
+import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ params }) => {
-  const board = await readBoardById(params.id);
-  if (!board) {
-    return json({ message: "Board not found" }, { status: 404 });
-  }
-
-  return json({
-    board: {
-      id: board.id,
-      name: board.name,
-      createdAt: board.createdAt,
-      updatedAt: board.updatedAt,
-      payload: board.payload,
-    },
-  });
+export const GET: RequestHandler = ({ params }) => {
+	const board = getBoardSummary(getDb(), params.id);
+	if (!board) error(404, 'Board not found');
+	return json({ board });
 };
 
-export const PUT: RequestHandler = async ({ params, request }) => {
-  let body: { payload?: BoardJSON; name?: string };
-  try {
-    body = (await request.json()) as { payload?: BoardJSON; name?: string };
-  } catch {
-    return json({ message: "Invalid JSON body" }, { status: 400 });
-  }
-
-  if (
-    !body.payload ||
-    typeof body.payload !== "object" ||
-    !Array.isArray(body.payload.elements)
-  ) {
-    return json({ message: "Missing payload.elements" }, { status: 400 });
-  }
-
-  const updated = await saveBoardPayload(params.id, body.payload, body.name);
-  if (!updated) {
-    return json({ message: "Board not found" }, { status: 404 });
-  }
-
-  return json({
-    board: {
-      id: updated.id,
-      name: updated.name,
-      createdAt: updated.createdAt,
-      updatedAt: updated.updatedAt,
-    },
-  });
-};
-
+/** Renames (`name`) and/or moves (`folderId`, null for the top level) a board. */
 export const PATCH: RequestHandler = async ({ params, request }) => {
-  let body: { name?: string };
-  try {
-    body = (await request.json()) as { name?: string };
-  } catch {
-    return json({ message: "Invalid JSON body" }, { status: 400 });
-  }
+	const body = (await request.json().catch(() => null)) as {
+		name?: unknown;
+		folderId?: unknown;
+	} | null;
+	const hasName = typeof body?.name === 'string';
+	const hasFolder = body !== null && typeof body === 'object' && 'folderId' in body;
+	if (!hasName && !hasFolder) error(400, 'Nothing to update');
 
-  if (typeof body.name !== "string") {
-    return json({ message: "Missing name" }, { status: 400 });
-  }
+	const db = getDb();
+	let board = getBoardSummary(db, params.id);
+	if (!board) error(404, 'Board not found');
 
-  const renamed = await renameBoard(params.id, body.name);
-  if (!renamed) {
-    return json({ message: "Board not found" }, { status: 404 });
-  }
-
-  return json({
-    board: {
-      id: renamed.id,
-      name: renamed.name,
-      createdAt: renamed.createdAt,
-      updatedAt: renamed.updatedAt,
-    },
-  });
+	if (hasFolder) {
+		const folderId = body!.folderId;
+		if (folderId !== null && (typeof folderId !== 'string' || !getFolder(db, folderId))) {
+			error(400, 'That folder no longer exists');
+		}
+		board = moveBoard(db, params.id, folderId as string | null) ?? board;
+	}
+	if (hasName) {
+		board = renameBoard(db, params.id, body!.name) ?? board;
+		registry().get(params.id)?.renamed(board.name);
+	}
+	return json({ board });
 };
 
-export const DELETE: RequestHandler = async ({ params }) => {
-  const deleted = await deleteBoard(params.id);
-  if (!deleted) {
-    return json({ message: "Board not found" }, { status: 404 });
-  }
-
-  return json({ ok: true });
+export const DELETE: RequestHandler = ({ params }) => {
+	// Close the room first so a pending save can't recreate the row's contents.
+	registry().remove(params.id);
+	if (!deleteBoard(getDb(), params.id)) error(404, 'Board not found');
+	return json({ ok: true });
 };
