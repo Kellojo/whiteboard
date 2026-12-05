@@ -1,16 +1,16 @@
 services:
   whiteboard:
     build: .
-    container_name: whiteboard-app
+    # image: ghcr.io/kellojo/whiteboard:latest
+    container_name: whiteboard
+    restart: unless-stopped
     ports:
       - "3000:3000"
     environment:
       - BETTER_AUTH_SECRET=replace-with-a-long-random-secret
       - BETTER_AUTH_URL=http://localhost:3000
-      - BODY_SIZE_LIMIT=Infinity # Set body size limit to unlimited
     volumes:
-      - whiteboards_data:/app/.whiteboards
-    restart: unless-stopped
+      - whiteboard_data:/data
 
 volumes:
-  whiteboards_data:
+  whiteboard_data:

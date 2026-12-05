@@ -1,38 +1,21 @@
-# Simple Whiteboard
+# Whiteboard
 
-Whiteboards with shapes, sticky notes, text, images and icons. Deployable as a simple docker container in your homelab. Includes support for multiple boards and import/export of individual boards.
-
-![Screenshot of the whiteboard app, showing a board with various shapes, sticky notes, text and icons](./docs/canvas.png)
-
-![Screenshot of the whiteboard app's toolbar, showing various tools for drawing shapes, adding text and icons, and managing boards](./docs/board%20overview.png)
+Self-hosted, real-time collaborative whiteboards built on [Excalidraw](https://github.com/excalidraw/excalidraw). Run it as a single Docker container in your homelab: boards live in one SQLite file, everyone signed in to your server can draw on the same board at the same time.
 
 ## ✨ Features
 
-- 🟦 Draw shapes, add sticky notes, text, images and icons
-- ✏️ Edit and move elements around the board
-- 🖌️ Pencil freeform drawing
-- 🖼️ Copy/paste and drag/drop support for images
-- 🎨 Customizable text color, font weight, alignment, ...
-- 🔗 Linkable elements: add a link to any element and open it in a new tab when clicked
-- 🧩 Custom icon browser with 1000+ icons from [lucide icons](https://github.com/lucide-icons/lucide)
-- 🗄️ Layer system for easy organization of elements (bring to front/send to back, move up/down)
-- ▶️ Embedd YouTube videos by pasting the video URL
-- 🗂️ Manage multiple boards
-- 🔗 Share links to specific boards
-- 📦 Import/export individual boards as JSON files
-- 🐳 Deployable as a simple docker container (boards are stored as a JSON file)
-- 🔐 Built-in authentication with Better Auth + SQLite
-- 🪪 Email/password registration and sign-in
-- 🌐 OIDC provider sign-in (configurable via environment)
-- Light and dark mode
-
-**Currently does not support:**
-
-- Real time collaboration (not planned for the foreseeable future)
+- ✏️ The full Excalidraw editor: shapes, arrows, freehand, text, images, frames, libraries, embeds
+- 👥 Real-time multiplayer: live cursors, selections and edits, with automatic reconnect and offline edits merged back in
+- 🗂️ Multiple boards with live previews, search, rename, duplicate and delete
+- 🔗 Share a board by copying its link
+- 📦 Import and export standard `.excalidraw` files (round-trips with excalidraw.com)
+- 🖼️ Images stored on the server, deduplicated per board; large drops and pastes are downscaled in the browser instead of rejected
+- 📁 Folders to group boards: drag a board onto a folder or use **Move to** in its menu
+- 🔐 Email/password and OIDC sign-in (Better Auth)
+- 🌗 Light and dark mode
+- 🏠 Fully self-contained: fonts are served locally, no third-party calls
 
 ## 🏠 Self-hosting
-
-The recommended way to self-host is using Docker. You can use the provided `docker-compose.yml` file to get started quickly.
 
 ```yaml
 services:
@@ -44,62 +27,70 @@ services:
       - "3000:3000"
     environment:
       - BETTER_AUTH_SECRET=replace-with-a-long-random-secret
-      - BETTER_AUTH_URL=http://localhost:3000
-      - AUTH_ENABLE_EMAIL_PASSWORD=true
+      - BETTER_AUTH_URL=https://whiteboard.example.com
     volumes:
-      - ./whiteboards:/app/.whiteboards
+      - ./data:/data
 ```
 
-You can generate a secret with:
+Generate a secret with `openssl rand -base64 32`.
+
+> Reverse proxies must forward WebSocket upgrades for `/api/collab/*` (e.g. nginx: `proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection "upgrade";`). Without them boards load but don't sync.
+
+### Environment
+
+| Variable                     | Default  | Description                                                                                   |
+| ---------------------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`         | –        | **Required in production.** Signs sessions.                                                   |
+| `BETTER_AUTH_URL`            | –        | Public URL of the app, e.g. `https://whiteboard.example.com`.                                 |
+| `ORIGIN`                     | –        | Alternative to `BETTER_AUTH_URL` (adapter-node uses it to build request URLs behind proxies). |
+| `DATA_DIR`                   | `data`   | Where `whiteboard.db` lives (`/data` in the Docker image).                                    |
+| `AUTH_ENABLE_EMAIL_PASSWORD` | `true`   | Allow email/password sign-in.                                                                 |
+| `AUTH_ENABLE_SIGNUP`         | `true`   | Allow new email/password accounts. Turn off after creating yours.                             |
+| `OIDC_PROVIDERS_JSON`        | –        | JSON array of OIDC providers (below).                                                         |
+| `BODY_SIZE_LIMIT`            | `64M`    | Max request body (image uploads, imports).                                                    |
+| `PORT` / `HOST`              | `3000`   | Listen address.                                                                               |
+
+### OIDC
 
 ```sh
-npx auth secret
+OIDC_PROVIDERS_JSON='[
+  {
+    "providerId": "authentik",
+    "name": "Authentik",
+    "discoveryUrl": "https://auth.example.com/application/o/whiteboard/.well-known/openid-configuration",
+    "clientId": "your-client-id",
+    "clientSecret": "your-client-secret"
+  }
+]'
 ```
 
-> In production, always set a strong `BETTER_AUTH_SECRET` and use HTTPS for `BETTER_AUTH_URL`.
+Set the provider's redirect URL to `https://<your-domain>/api/auth/callback/<providerId>`. Optional per provider: `scopes` (default `openid profile email`), `pkce` (default `true`), or explicit `authorizationUrl` / `tokenUrl` / `userInfoUrl` instead of `discoveryUrl`.
 
-On first startup, auth tables are created automatically in `.whiteboards/auth.sqlite`.
+### Access model
 
-### Optional OIDC providers
+Every signed-in user can see and edit every board, so the server is a shared workspace. Control who gets in through sign-up settings or your OIDC provider.
 
-Configure one or more OIDC providers via `OIDC_PROVIDERS_JSON`.
+### Backups
 
-```env
-OIDC_PROVIDERS_JSON=[{"providerId":"keycloak","name":"Keycloak","discoveryUrl":"https://id.example.com/realms/main/.well-known/openid-configuration","clientId":"whiteboard","clientSecret":"replace-me","scopes":["openid","profile","email"]}]
-```
+Everything (boards, images, users) is in `DATA_DIR/whiteboard.db`. Back it up with `sqlite3 whiteboard.db ".backup backup.db"`, or stop the container and copy the file (with its `-wal` file, if there is one).
 
-After setting this, users can sign in with those providers on the `/auth/login` and `/auth/signup` pages.
+### Upgrading from the pre-Excalidraw version
 
-### Optional email/password toggle
+This is a rewrite on a new storage format. Boards from older versions (`.whiteboards/*.json`) aren't migrated.
 
-Set `AUTH_ENABLE_EMAIL_PASSWORD=false` to disable email/password login and signup forms.
-OIDC provider sign-in remains available when configured.
-
-## 🤝 Contributing
-
-Contributions are very welcome! If you want to contribute, please open an issue or a pull request.
-
-Things that would be nice to have:
-
-- Store embedded images in a storage bucket/dedicated API to reduce board size and facilitate better caching
-- More shapes (e.g. circles, arrows, ...)
-- More text formatting options (e.g. italic, underline, ...)
-- More image editing options (e.g. cropping, rotating, ...)
-- Better support for mobile and touch devices
-- Automated e2e tests with playwright
-
-### 🛠️ Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+## 🛠️ Development
 
 ```sh
-npm run dev
+pnpm install
+pnpm dev        # http://localhost:5173 (WebSockets included)
+pnpm check      # svelte-check + TypeScript
+pnpm test       # unit tests
+pnpm build && pnpm start   # production server on :3000
 ```
 
-### 📦 Building
+### How it works
 
-To create a production version of your app:
-
-```sh
-npm run build
-```
+- **App shell:** SvelteKit 2 + Svelte 5, Tailwind 4 and shadcn-svelte. Excalidraw (React) is mounted as an island on the board page (`src/lib/board/BoardApp.tsx`).
+- **Sync:** each open board is a room on the server (`src/lib/server/collab/rooms.ts`) that holds the authoritative elements. Clients send elements whose `version` changed. The server keeps the higher version (ties go to the lower `versionNonce`, Excalidraw's own rule), relays to everyone else, and saves to SQLite after a short debounce. Clients merge incoming elements with Excalidraw's `reconcileElements`. On reconnect, the server sends the full scene and the client sends back anything newer it made while offline.
+- **Transport:** a WebSocket at `/api/collab/<boardId>`. adapter-node has no WebSocket support, so production runs `server.js`, which wraps the SvelteKit handler and routes upgrades. In dev a Vite plugin does the same.
+- **Images:** uploaded over HTTP (`/api/boards/<id>/files`) and fetched by other clients on demand.

@@ -22,3 +22,9 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Runtime data
+/data
+
+# Copied from node_modules by scripts/copy-excalidraw-assets.js
+/static/excalidraw-assets
