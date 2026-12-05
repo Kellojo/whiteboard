@@ -21,6 +21,7 @@ SvelteKit 2 + Svelte 5 (runes forced for project files), Tailwind 4 + shadcn-sve
 - `server.js` wraps `build/handler.js` in an HTTP server and routes `/api/collab/*` WebSocket upgrades to the handler that `src/hooks.server.ts` registers on `globalThis.__whiteboardCollab`. In dev, the Vite plugin in `vite.config.ts` loads `src/lib/server/collab/upgrade.ts` via `ssrLoadModule`.
 - Process-wide singletons (DB, auth, room registry, WebSocket server) live on `globalThis` so dev HMR and the socket handler share them.
 - Collab: `src/lib/server/collab/rooms.ts` (authoritative scene per open board, version-based merge, debounced save) ⇄ `src/lib/board/sync.ts` (client: diff by element version, `reconcileElements` for incoming). Wire protocol: `src/lib/collab/protocol.ts`.
+- MCP: `src/routes/api/mcp` → `src/lib/server/mcp/server.ts` (tools; edits go through `registry().withRoom` so they broadcast live) and `elements.ts` (builds Excalidraw elements server-side). OAuth for it: `src/lib/server/oauth/`, consent page `src/routes/oauth/authorize`. CSRF form check is in `hooks.server.ts` (SvelteKit's is off) with the OAuth token endpoints exempt.
 - DB: numbered SQL migrations in `migrations/` applied at startup. Add the next `NNNN_name.sql`; never edit an applied one. better-auth creates its own tables at startup (`getMigrations`).
 - Env is parsed with zod in `src/lib/server/config.ts`. Read env through `config`.
 - Excalidraw fonts are copied into `static/excalidraw-assets` by `scripts/copy-excalidraw-assets.js` (runs before dev/build; gitignored).

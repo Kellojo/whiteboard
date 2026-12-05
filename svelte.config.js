@@ -10,6 +10,9 @@ const config = {
 	},
 	kit: {
 		adapter: adapter(),
+		// The OAuth token endpoints take form posts from other apps' servers, so the
+		// cross-site form check lives in hooks.server.ts, with those exempt.
+		csrf: { trustedOrigins: ['*'] },
 		typescript: {
 			// The Excalidraw island is React (.tsx); type-check it with the rest.
 			config: (tsconfig) => {

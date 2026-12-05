@@ -11,6 +11,7 @@ Self-hosted, real-time collaborative whiteboards built on [Excalidraw](https://g
 - 📦 Import and export standard `.excalidraw` files (round-trips with excalidraw.com)
 - 🖼️ Images stored on the server, deduplicated per board; large drops and pastes are downscaled in the browser instead of rejected
 - 📁 Folders to group boards: drag a board onto a folder or use **Move to** in its menu
+- 🤖 MCP server: AI assistants such as Claude can read boards and draw diagrams on them, live, after you approve them (OAuth)
 - 🔐 Email/password and OIDC sign-in (Better Auth)
 - 🌗 Light and dark mode
 - 🏠 Fully self-contained: fonts are served locally, no third-party calls
@@ -70,6 +71,18 @@ Set the provider's redirect URL to `https://<your-domain>/api/auth/callback/<pro
 
 Every signed-in user can see and edit every board, so the server is a shared workspace. Control who gets in through sign-up settings or your OIDC provider.
 
+### MCP server
+
+Whiteboard is an MCP server at `https://<your-domain>/api/mcp` (Streamable HTTP). MCP clients sign in with OAuth: the first time, the client opens a Whiteboard page where you sign in and approve it, and it then acts as you. For Claude Code:
+
+```sh
+claude mcp add --transport http whiteboard https://<your-domain>/api/mcp
+```
+
+The tools list, read and create boards and folders, rename and move boards, and add, change or delete shapes, text and arrows. Edits appear live for anyone viewing the board. See and disconnect approved apps under **Connected apps** in the account menu.
+
+Set `BETTER_AUTH_URL` (or `ORIGIN`) to the public URL, since OAuth metadata advertises it, and make sure your proxy passes `/.well-known/*` through to the app.
+
 ### Backups
 
 Everything (boards, images, users) is in `DATA_DIR/whiteboard.db`. Back it up with `sqlite3 whiteboard.db ".backup backup.db"`, or stop the container and copy the file (with its `-wal` file, if there is one).
@@ -94,3 +107,4 @@ pnpm build && pnpm start   # production server on :3000
 - **Sync:** each open board is a room on the server (`src/lib/server/collab/rooms.ts`) that holds the authoritative elements. Clients send elements whose `version` changed. The server keeps the higher version (ties go to the lower `versionNonce`, Excalidraw's own rule), relays to everyone else, and saves to SQLite after a short debounce. Clients merge incoming elements with Excalidraw's `reconcileElements`. On reconnect, the server sends the full scene and the client sends back anything newer it made while offline.
 - **Transport:** a WebSocket at `/api/collab/<boardId>`. adapter-node has no WebSocket support, so production runs `server.js`, which wraps the SvelteKit handler and routes upgrades. In dev a Vite plugin does the same.
 - **Images:** uploaded over HTTP (`/api/boards/<id>/files`) and fetched by other clients on demand.
+- **MCP:** `/api/mcp` is a stateless MCP server (`src/lib/server/mcp/`). Tools edit boards through their live room, so changes merge and broadcast like a client's; elements are built server-side with estimated text sizes and clients fill in the rest via Excalidraw's `restoreElements`. OAuth 2.1 (dynamic client registration, PKCE, rotating refresh tokens) lives in `src/lib/server/oauth/`.

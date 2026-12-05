@@ -1,11 +1,15 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import LogOutIcon from '@lucide/svelte/icons/log-out';
+	import PlugIcon from '@lucide/svelte/icons/plug';
 	import { authClient } from '$lib/auth-client.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import UserAvatar from './UserAvatar.svelte';
+	import ConnectedAppsDialog from './ConnectedAppsDialog.svelte';
 
 	let { user }: { user: { name: string; email: string; image?: string | null } } = $props();
+
+	let appsOpen = $state(false);
 
 	async function signOut() {
 		await authClient.signOut();
@@ -29,9 +33,15 @@
 			</span>
 		</DropdownMenu.Label>
 		<DropdownMenu.Separator />
+		<DropdownMenu.Item onclick={() => (appsOpen = true)}>
+			<PlugIcon />
+			Connected apps
+		</DropdownMenu.Item>
 		<DropdownMenu.Item onclick={signOut}>
 			<LogOutIcon />
 			Sign out
 		</DropdownMenu.Item>
 	</DropdownMenu.Content>
 </DropdownMenu.Root>
+
+<ConnectedAppsDialog bind:open={appsOpen} />

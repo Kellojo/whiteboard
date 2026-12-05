@@ -111,7 +111,7 @@ export class Room {
 		}
 	}
 
-	private applyUpdate(from: string, incoming: unknown): void {
+	private applyUpdate(from: string | undefined, incoming: unknown): void {
 		if (!Array.isArray(incoming) || incoming.length > MAX_ELEMENTS_PER_UPDATE) return;
 		const accepted: SyncElement[] = [];
 		for (const element of incoming) {
@@ -123,6 +123,16 @@ export class Room {
 		if (accepted.length === 0) return;
 		this.broadcast({ type: 'update', elements: accepted }, from);
 		this.scheduleSave();
+	}
+
+	/** The live scene, deleted elements included. */
+	snapshot(): { elements: SyncElement[]; background: string } {
+		return { elements: [...this.elements.values()], background: this.background };
+	}
+
+	/** Edits made on the server (the MCP tools): merged like a client's, sent to everyone. */
+	applyServerEdit(elements: SyncElement[]): void {
+		this.applyUpdate(undefined, elements);
 	}
 
 	/** Called after a file upload so clients waiting for it can fetch it. */
@@ -261,6 +271,20 @@ class RoomRegistry {
 			if (byUser.size > 0) result[boardId] = [...byUser.values()];
 		}
 		return result;
+	}
+
+	/**
+	 * Runs `edit` on a board's live room, opening it if nobody has the board open,
+	 * and saves right away in that case. Null when the board doesn't exist.
+	 */
+	withRoom<T>(boardId: string, edit: (room: Room) => T): T | null {
+		const room = this.open(boardId);
+		if (!room) return null;
+		try {
+			return edit(room);
+		} finally {
+			if (room.size === 0) this.close(room);
+		}
 	}
 
 	flushAll(): void {
