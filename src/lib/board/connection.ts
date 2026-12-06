@@ -1,6 +1,7 @@
 import type { ClientMessage, ServerMessage } from '$lib/collab/protocol.js';
 
-export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'closed';
+/** `signed-out`: reconnecting, but the session expired, so the server refuses the socket. */
+export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'signed-out' | 'closed';
 
 /** Close code the server uses when the board was deleted. */
 const BOARD_DELETED = 4404;
@@ -33,8 +34,10 @@ export class BoardConnection {
 			`${protocol}//${location.host}/api/collab/${encodeURIComponent(this.boardId)}`
 		);
 		this.socket = socket;
+		let opened = false;
 
 		socket.addEventListener('open', () => {
+			opened = true;
 			this.attempts = 0;
 		});
 		socket.addEventListener('message', (event) => {
@@ -59,11 +62,25 @@ export class BoardConnection {
 			}
 			if (this.stopped) return;
 			this.scheduleReconnect();
+			// A refused handshake looks like any network failure; ask whether it was the session.
+			if (!opened) void this.checkSignedIn();
 		});
 	}
 
+	private async checkSignedIn(): Promise<void> {
+		try {
+			const res = await fetch('/api/auth/get-session', { cache: 'no-store' });
+			if (!res.ok) return;
+			const session = (await res.json()) as unknown;
+			if (!session && !this.stopped && this.status !== 'connected') this.setStatus('signed-out');
+		} catch {
+			// Offline: "reconnecting" already says enough.
+		}
+	}
+
 	private scheduleReconnect(): void {
-		this.setStatus('reconnecting');
+		// Stay "signed out" while retrying: only signing in again (in another tab) fixes it.
+		if (this.status !== 'signed-out') this.setStatus('reconnecting');
 		const delay = Math.min(10_000, 500 * 2 ** this.attempts) + Math.random() * 300;
 		this.attempts++;
 		this.retryTimer = setTimeout(() => {

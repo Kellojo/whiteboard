@@ -40,6 +40,12 @@ function toSummary(row: BoardRow): BoardSummary {
 		hasThumbnail: row.has_thumbnail === 1,
 		hasDarkThumbnail: row.has_dark_thumbnail === 1,
 		thumbnailVersion: row.thumbnail_at ?? row.updated_at,
+		thumbnailStale:
+			row.element_count > 0 &&
+			(row.has_thumbnail !== 1 ||
+				row.has_dark_thumbnail !== 1 ||
+				row.thumbnail_at === null ||
+				row.thumbnail_at < row.updated_at),
 		folderId: row.folder_id
 	};
 }

@@ -136,6 +136,44 @@
 		};
 	});
 
+	/**
+	 * Previews are rendered in the browser, so boards changed with nobody viewing them
+	 * (e.g. through MCP) have none or an outdated one. Render those shown here, one at a
+	 * time; boards someone has open get theirs from that viewer. Each board state is
+	 * tried once per visit, so a failing render doesn't loop.
+	 */
+	const thumbnailTried = new Set<string>();
+	let thumbnailQueueRunning = false;
+	$effect(() => {
+		const pending = boards.filter(
+			(b) =>
+				b.thumbnailStale &&
+				!data.presence[b.id]?.length &&
+				!thumbnailTried.has(`${b.id}:${b.updatedAt}`)
+		);
+		if (pending.length > 0 && !thumbnailQueueRunning) void renderThumbnails(pending);
+	});
+	async function renderThumbnails(pending: BoardSummary[]) {
+		thumbnailQueueRunning = true;
+		let rendered = false;
+		try {
+			// Loaded on demand: it pulls in Excalidraw.
+			const { refreshThumbnails } = await import('$lib/board/thumbnail.js');
+			for (const board of pending) {
+				thumbnailTried.add(`${board.id}:${board.updatedAt}`);
+				try {
+					await refreshThumbnails(board.id);
+					rendered = true;
+				} catch {
+					// Previews are best effort.
+				}
+			}
+		} finally {
+			thumbnailQueueRunning = false;
+		}
+		if (rendered) await invalidate('app:boards');
+	}
+
 	async function run<T>(action: () => Promise<T>, failure: string): Promise<T | undefined> {
 		try {
 			return await action();

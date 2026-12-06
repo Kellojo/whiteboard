@@ -12,6 +12,11 @@ export interface BoardSummary {
 	hasDarkThumbnail: boolean;
 	/** Changes whenever a preview is uploaded: cache-busts the preview URLs. */
 	thumbnailVersion: number;
+	/**
+	 * The board has content but its previews are missing or older than its last change,
+	 * e.g. after an edit through MCP with nobody viewing it. The overview renders them.
+	 */
+	thumbnailStale: boolean;
 	/** The folder it's filed in; null at the top level. */
 	folderId: string | null;
 }

@@ -1,6 +1,5 @@
 import {
 	CaptureUpdateAction,
-	exportToBlob,
 	getSceneVersion,
 	reconcileElements,
 	restoreElements
@@ -18,10 +17,13 @@ import type {
 } from '@excalidraw/excalidraw/types';
 import type { Peer, PeerPointer, Presence, ServerMessage, SyncElement } from '$lib/collab/protocol.js';
 import { BoardConnection, type ConnectionStatus } from './connection.js';
+import { uploadThumbnails } from './thumbnail.js';
 
 const SEND_THROTTLE_MS = 50;
 const POINTER_THROTTLE_MS = 40;
 const THUMBNAIL_DELAY_MS = 4000;
+/** Image uploads are retried with backoff (2 s, 4 s, …) before giving up. */
+const UPLOAD_ATTEMPTS = 4;
 
 export interface BoardSyncCallbacks {
 	onStatus: (status: ConnectionStatus) => void;
@@ -65,6 +67,9 @@ export class BoardSync {
 	/** Files the server has; files being uploaded or fetched right now. */
 	private serverFiles = new Set<string>();
 	private uploading = new Set<string>();
+	/** Failed uploads so far, per file; a retry is pending while it's below UPLOAD_ATTEMPTS. */
+	private uploadFailures = new Map<string, number>();
+	private uploadRetryTimer: ReturnType<typeof setTimeout> | null = null;
 	private fetching = new Set<string>();
 
 	private thumbnailTimer: ReturnType<typeof setTimeout> | null = null;
@@ -80,7 +85,7 @@ export class BoardSync {
 				if (status !== 'connected') this.clearPeers();
 				callbacks.onStatus(status);
 			},
-			onDeleted: () => callbacks.onDeleted()
+			onDeleted: () => this.deleted()
 		});
 	}
 
@@ -99,7 +104,7 @@ export class BoardSync {
 		window.removeEventListener('online', this.onOnline);
 		window.removeEventListener('offline', this.onOffline);
 		window.removeEventListener('pagehide', this.onPageHide);
-		for (const timer of [this.sendTimer, this.pointerTimer, this.thumbnailTimer]) {
+		for (const timer of [this.sendTimer, this.pointerTimer, this.thumbnailTimer, this.uploadRetryTimer]) {
 			if (timer) clearTimeout(timer);
 		}
 		cancelAnimationFrame(this.collaboratorsFrame);
@@ -109,6 +114,14 @@ export class BoardSync {
 	attach(api: ExcalidrawImperativeAPI): void {
 		this.api = api;
 		if (this.initialized) this.loadMissingFiles();
+	}
+
+	/** The server says so twice (a message, then the close code): tell the page once. */
+	private deletedNotified = false;
+	private deleted(): void {
+		if (this.deletedNotified) return;
+		this.deletedNotified = true;
+		this.callbacks.onDeleted();
 	}
 
 	private onVisibility = () => {
@@ -156,7 +169,11 @@ export class BoardSync {
 				this.callbacks.onRenamed(message.name);
 				break;
 			case 'deleted':
-				this.callbacks.onDeleted();
+				this.deleted();
+				break;
+			case 'render-thumbnail':
+				// The server changed the board (MCP) and picked us to render its preview.
+				this.scheduleThumbnail();
 				break;
 		}
 	}
@@ -167,6 +184,7 @@ export class BoardSync {
 		this.serverFiles = new Set(message.fileIds);
 		this.peers = new Map(message.peers.map((p) => [p.id, p]));
 		this.presence.clear();
+		const previouslySynced = this.synced;
 		this.synced = new Map(message.elements.map((e) => [e.id, e.version]));
 
 		if (!this.initialized) {
@@ -183,6 +201,7 @@ export class BoardSync {
 			// Reconnected: merge the server's scene with whatever we drew meanwhile,
 			// then send our newer elements (anything above the server's versions).
 			this.applyRemote(message.elements, false);
+			this.dropPurged(previouslySynced);
 			this.api.updateScene({
 				appState: { viewBackgroundColor: message.background },
 				captureUpdate: CaptureUpdateAction.NEVER
@@ -191,6 +210,26 @@ export class BoardSync {
 			this.flush();
 		}
 		this.peersChanged();
+	}
+
+	/**
+	 * After a long disconnect (a laptop asleep for over a week): the server only forgets
+	 * elements that were deleted long ago (rooms.ts TOMBSTONE_TTL_MS). One we had synced
+	 * but the server no longer has was deleted by someone meanwhile, so drop it rather
+	 * than send it back and resurrect it for everyone. Elements edited here since stay:
+	 * that edit is newer than anything we know about.
+	 */
+	private dropPurged(previouslySynced: Map<string, number>): void {
+		const api = this.api;
+		if (!api) return;
+		const scene = api.getSceneElementsIncludingDeleted();
+		const kept = scene.filter((e) => {
+			const syncedVersion = previouslySynced.get(e.id);
+			return this.synced.has(e.id) || syncedVersion === undefined || e.version > syncedVersion;
+		});
+		if (kept.length < scene.length) {
+			api.updateScene({ elements: kept, captureUpdate: CaptureUpdateAction.NEVER });
+		}
 	}
 
 	private applyRemote(remote: SyncElement[], recordVersions = true): void {
@@ -331,9 +370,11 @@ export class BoardSync {
 
 	// --- files -------------------------------------------------------------
 
-	private uploadNewFiles(files: BinaryFiles): void {
+	/** `retrying`: the backoff timer fired, so files waiting on it go too. */
+	private uploadNewFiles(files: BinaryFiles, retrying = false): void {
 		for (const file of Object.values(files)) {
 			if (this.serverFiles.has(file.id) || this.uploading.has(file.id)) continue;
+			if (!retrying && this.uploadFailures.has(file.id)) continue;
 			this.uploading.add(file.id);
 			void this.upload(file).finally(() => this.uploading.delete(file.id));
 		}
@@ -351,13 +392,31 @@ export class BoardSync {
 				throw new Error(body?.message ?? `Upload failed (${res.status})`);
 			}
 			this.serverFiles.add(file.id);
+			this.uploadFailures.delete(file.id);
 		} catch (error) {
-			// Mark it as known so we don't retry on every change; others won't see the image.
+			// The element syncs regardless, so without the file everyone else sees a broken
+			// image: retry (a blip, the server restarting) before giving up.
+			const failures = (this.uploadFailures.get(file.id) ?? 0) + 1;
+			this.uploadFailures.set(file.id, failures);
+			if (failures < UPLOAD_ATTEMPTS) {
+				this.scheduleUploadRetry(2000 * 2 ** (failures - 1));
+				return;
+			}
+			// Mark it as known so we don't retry on every change. A reconnect tries again.
 			this.serverFiles.add(file.id);
+			this.uploadFailures.delete(file.id);
 			this.callbacks.onError(
 				`Image could not be shared: ${error instanceof Error ? error.message : 'upload failed'}`
 			);
 		}
+	}
+
+	private scheduleUploadRetry(delay: number): void {
+		if (this.uploadRetryTimer) return;
+		this.uploadRetryTimer = setTimeout(() => {
+			this.uploadRetryTimer = null;
+			if (this.api) this.uploadNewFiles(this.api.getFiles(), true);
+		}, delay);
 	}
 
 	/** Fetches images that elements reference but this client doesn't have yet. */
@@ -420,33 +479,13 @@ export class BoardSync {
 		}
 		const elements = api.getSceneElements();
 		if (elements.length === 0) return;
-		const files = api.getFiles();
 		this.thumbnailUploading = true;
 		try {
-			// One per theme. Dark uses Excalidraw's own dark export, which keeps images
-			// (photos, screenshots) as they are instead of inverting them.
-			for (const theme of ['light', 'dark'] as const) {
-				const blob = await exportToBlob({
-					elements,
-					files,
-					// Transparent, so the preview sits on the card.
-					appState: {
-						exportBackground: false,
-						viewBackgroundColor: this.background,
-						exportWithDarkMode: theme === 'dark'
-					},
-					mimeType: 'image/webp',
-					quality: 0.8,
-					exportPadding: 10,
-					maxWidthOrHeight: 640
-				});
-				const res = await fetch(`/api/boards/${this.boardId}/thumbnail?theme=${theme}`, {
-					method: 'PUT',
-					headers: { 'Content-Type': blob.type || 'image/webp' },
-					body: blob
-				});
-				if (!res.ok) break;
-			}
+			await uploadThumbnails(this.boardId, {
+				elements,
+				files: api.getFiles(),
+				background: this.background
+			});
 		} catch {
 			// Previews are best effort.
 		} finally {

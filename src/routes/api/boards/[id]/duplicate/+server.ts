@@ -33,7 +33,7 @@ export const POST: RequestHandler = ({ params, locals }) => {
 		if (thumbnail) saveThumbnail(db, copy.id, thumbnail.data, thumbnail.mimeType);
 		const dark = getThumbnail(db, params.id, 'dark');
 		if (dark) saveThumbnail(db, copy.id, dark.data, dark.mimeType, 'dark');
-		return { ...copy, hasThumbnail: Boolean(thumbnail), hasDarkThumbnail: Boolean(dark) };
+		return getBoardSummary(db, copy.id)!;
 	})();
 	return json({ board }, { status: 201 });
 };

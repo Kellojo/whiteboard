@@ -247,10 +247,11 @@ function editBoard<T>(
 			room.fileAdded(file.id);
 		}
 		if (changed.length > 0) room.applyServerEdit(changed);
-		return result;
+		// Wrapped: withRoom's null means "no such board", and a tool's result may be null.
+		return { result };
 	});
 	if (outcome === null) throw new Error(`No board with id “${id}”`);
-	return outcome;
+	return outcome.result;
 }
 
 /** Embed URLs Excalidraw will only show as a link, for a note in the tool result. */

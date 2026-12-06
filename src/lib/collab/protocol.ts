@@ -60,7 +60,9 @@ export type ServerMessage =
 	| { type: 'peer-leave'; id: string }
 	| { type: 'presence'; id: string; presence: Presence }
 	| { type: 'renamed'; name: string }
-	| { type: 'deleted' };
+	| { type: 'deleted' }
+	/** The server edited the board (MCP): the receiving client should refresh its preview. */
+	| { type: 'render-thumbnail' };
 
 /**
  * Whether `incoming` should replace `current`: Excalidraw's own rule, a higher

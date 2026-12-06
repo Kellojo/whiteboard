@@ -52,13 +52,27 @@ const ShareIcon = icon(
  */
 function StatusPill({ status }: { status: ConnectionStatus }) {
 	if (status === 'connected' || status === 'closed') return null;
+	const className =
+		'board-status flex h-9 items-center gap-2 rounded-lg px-3 font-medium whitespace-nowrap';
+	if (status === 'signed-out') {
+		// Signing in here would navigate away and lose unsaved edits; a new tab keeps them,
+		// and this one reconnects and saves them once the session cookie is back.
+		return (
+			<div role="alert" className={className}>
+				<span className="board-status-dot" aria-hidden="true" />
+				<span>
+					You were signed out.{' '}
+					<a href="/login" target="_blank" rel="noopener" className="underline underline-offset-2">
+						Sign in again
+					</a>{' '}
+					<span className="board-status-hint">to save your edits.</span>
+				</span>
+			</div>
+		);
+	}
 	const label = status === 'connecting' ? 'Connecting…' : 'Reconnecting…';
 	return (
-		<div
-			role="status"
-			aria-live="polite"
-			className="board-status flex h-9 items-center gap-2 rounded-lg px-3 font-medium whitespace-nowrap"
-		>
+		<div role="status" aria-live="polite" className={className}>
 			<span className="board-status-dot" aria-hidden="true" />
 			<span>
 				{label} <span className="board-status-hint">Your edits are kept.</span>

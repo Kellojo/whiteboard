@@ -1,6 +1,9 @@
 import { betterAuth } from 'better-auth';
 import { getMigrations } from 'better-auth/db/migration';
 import { genericOAuth } from 'better-auth/plugins';
+import { sveltekitCookies } from 'better-auth/svelte-kit';
+import { getRequestEvent } from '$app/server';
+import type { RequestEvent } from '@sveltejs/kit';
 import { config } from '../config.js';
 import { getDb } from '../db/index.js';
 import type { AuthConfig } from '$lib/auth-types.js';
@@ -23,8 +26,26 @@ function createAuth() {
 			enabled: config.AUTH_ENABLE_EMAIL_PASSWORD,
 			disableSignUp: !config.AUTH_ENABLE_SIGNUP
 		},
-		plugins: oidcConfigs.length > 0 ? [genericOAuth({ config: oidcConfigs })] : []
+		plugins: [
+			...(oidcConfigs.length > 0 ? [genericOAuth({ config: oidcConfigs })] : []),
+			// getSession in hooks.server.ts slides the session's expiry; this writes the
+			// refreshed cookie to the response, or the browser would drop it 7 days after
+			// sign-in however active the user is. Must stay last.
+			sveltekitCookies(currentRequestEvent)
+		]
 	});
+}
+
+/**
+ * The SvelteKit request being handled. Outside one (the collab socket upgrade)
+ * there is none: the plugin skips a missing event, though its type doesn't say so.
+ */
+function currentRequestEvent(): RequestEvent {
+	try {
+		return getRequestEvent();
+	} catch {
+		return null as unknown as RequestEvent;
+	}
 }
 
 export type Auth = ReturnType<typeof createAuth>;

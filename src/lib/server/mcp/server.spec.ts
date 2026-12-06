@@ -79,6 +79,15 @@ describe('MCP media tools', () => {
 		expect(image.content[1]).toMatchObject({ type: 'image', mimeType: 'image/png', data: png });
 	});
 
+	it('deletes elements and reports success', async () => {
+		await call('add_elements', { board_id: boardId, elements: [{ type: 'rectangle', id: 'gone', x: 0, y: 900 }] });
+		const deleted = await call('delete_elements', { board_id: boardId, ids: ['gone'] });
+		expect(deleted.isError).toBeFalsy();
+		expect(json(deleted)).toEqual({ deleted: 1 });
+		const board = json(await call('get_board', { board_id: boardId }));
+		expect(board.elements.some((e: { id: string }) => e.id === 'gone')).toBe(false);
+	});
+
 	it('explains bad image input', async () => {
 		const both = await call('add_elements', {
 			board_id: boardId,

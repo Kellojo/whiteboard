@@ -111,8 +111,9 @@ export class Room {
 		}
 	}
 
-	private applyUpdate(from: string | undefined, incoming: unknown): void {
-		if (!Array.isArray(incoming) || incoming.length > MAX_ELEMENTS_PER_UPDATE) return;
+	/** Merges an update; false when nothing in it was newer. */
+	private applyUpdate(from: string | undefined, incoming: unknown): boolean {
+		if (!Array.isArray(incoming) || incoming.length > MAX_ELEMENTS_PER_UPDATE) return false;
 		const accepted: SyncElement[] = [];
 		for (const element of incoming) {
 			if (!isSyncElement(element)) continue;
@@ -120,9 +121,10 @@ export class Room {
 			this.elements.set(element.id, element);
 			accepted.push(element);
 		}
-		if (accepted.length === 0) return;
+		if (accepted.length === 0) return false;
 		this.broadcast({ type: 'update', elements: accepted }, from);
 		this.scheduleSave();
+		return true;
 	}
 
 	/** The live scene, deleted elements included. */
@@ -132,7 +134,11 @@ export class Room {
 
 	/** Edits made on the server (the MCP tools): merged like a client's, sent to everyone. */
 	applyServerEdit(elements: SyncElement[]): void {
-		this.applyUpdate(undefined, elements);
+		if (!this.applyUpdate(undefined, elements)) return;
+		// Previews are rendered in the browser. One viewer is enough; with nobody here,
+		// the boards overview renders it (the board's preview is stale).
+		const [first] = this.clients.values();
+		if (first) this.send(first.socket, { type: 'render-thumbnail' });
 	}
 
 	/** Called after a file upload so clients waiting for it can fetch it. */
