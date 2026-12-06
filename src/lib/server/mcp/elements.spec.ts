@@ -124,3 +124,93 @@ describe('geometry helpers', () => {
 		expect(wrapText('one two three four', 20, 100)).toBe('one two\nthree four');
 	});
 });
+
+describe('media and frames', () => {
+	const file = { id: 'f1', width: 1200, height: 800 };
+
+	it('places images at their aspect ratio, cropped if asked', () => {
+		const { changed } = buildElements(
+			[
+				{ type: 'image', id: 'i', x: 0, y: 0, file },
+				{ type: 'image', id: 'w', x: 0, y: 0, width: 300, file },
+				{ type: 'image', id: 'c', x: 0, y: 0, file, crop: { x: 100, y: 100, width: 400, height: 400 } }
+			],
+			new Map()
+		);
+		const out = toScene(changed);
+		expect(out.get('i')).toMatchObject({ type: 'image', fileId: 'f1', status: 'saved', width: 600, height: 400 });
+		expect(out.get('w')).toMatchObject({ width: 300, height: 200 });
+		expect(out.get('c')).toMatchObject({
+			width: 400,
+			height: 400,
+			crop: { x: 100, y: 100, width: 400, height: 400, naturalWidth: 1200, naturalHeight: 800 }
+		});
+		expect(() =>
+			buildElements([{ type: 'image', x: 0, y: 0, file, crop: { x: 1000, y: 0, width: 400, height: 10 } }], new Map())
+		).toThrow(/within/);
+	});
+
+	it('re-crops an image at the scale it is shown at', () => {
+		const scene = toScene(buildElements([{ type: 'image', id: 'i', x: 0, y: 0, width: 600, file }], new Map()).changed);
+		const [cropped] = patchElements([{ id: 'i', crop: { x: 0, y: 0, width: 600, height: 800 } }], scene, () => file);
+		expect(cropped).toMatchObject({ width: 300, height: 400 });
+		const [resized] = patchElements([{ id: 'i', width: 300 }], scene);
+		expect(resized).toMatchObject({ width: 300, height: 200 });
+	});
+
+	it('embeds pages at their usual size, and links elements', () => {
+		const { changed } = buildElements(
+			[
+				{ type: 'embeddable', id: 'v', x: 0, y: 0, url: 'https://www.youtube.com/watch?v=abc' },
+				{ type: 'rectangle', id: 'r', x: 0, y: 0, link: 'https://example.com' }
+			],
+			new Map()
+		);
+		const out = toScene(changed);
+		expect(out.get('v')).toMatchObject({ type: 'embeddable', link: 'https://www.youtube.com/watch?v=abc', width: 560, height: 315 });
+		expect(out.get('r')!.link).toBe('https://example.com');
+		const [unlinked] = patchElements([{ id: 'r', link: null }], out);
+		expect(unlinked.link).toBeNull();
+	});
+
+	it('wraps children in a frame, labels included, and moves them with it', () => {
+		const { changed, created } = buildElements(
+			[
+				{ type: 'rectangle', id: 'a', x: 0, y: 0, width: 100, height: 100, label: 'A' },
+				{ type: 'text', id: 't', x: 200, y: 0, text: 'hi' },
+				{ type: 'frame', id: 'f', name: 'Group', children: ['a', 't'] }
+			],
+			new Map()
+		);
+		expect(created).toEqual(['a', 't', 'f']);
+		const out = toScene(changed);
+		expect(out.get('f')).toMatchObject({ type: 'frame', name: 'Group', x: -16, y: -16 });
+		// The frame sits above its children.
+		expect(String(out.get('f')!.index) > String(out.get('a')!.index)).toBe(true);
+		for (const el of out.values()) if (el.id !== 'f') expect(el.frameId).toBe('f');
+
+		const moved = toScene(patchElements([{ id: 'f', x: 84 }], out));
+		expect(moved.get('a')!.x).toBe(100);
+		expect(moved.get('t')!.x).toBe(300);
+
+		const freed = toScene(deleteElements(['f'], out));
+		expect(freed.get('f')!.isDeleted).toBe(true);
+		expect(freed.get('a')).toMatchObject({ isDeleted: false, frameId: null });
+	});
+
+	it('moves elements into and out of frames', () => {
+		const scene = toScene(
+			buildElements(
+				[
+					{ type: 'frame', id: 'f', x: 0, y: 0, width: 500, height: 500 },
+					{ type: 'ellipse', id: 'e', x: 10, y: 10, frame: 'f' }
+				],
+				new Map()
+			).changed
+		);
+		expect(scene.get('e')!.frameId).toBe('f');
+		expect(patchElements([{ id: 'e', frame: null }], scene)[0].frameId).toBeNull();
+		expect(() => patchElements([{ id: 'e', frame: 'e' }], scene)).toThrow(/frame/);
+		expect(() => buildElements([{ type: 'frame', x: 0 }], scene)).toThrow(/children/);
+	});
+});

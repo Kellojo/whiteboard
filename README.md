@@ -301,13 +301,19 @@ claude mcp add --transport http whiteboard https://whiteboard.example.com/api/mc
 | `list_boards`     | List boards, most recently edited first, by folder or name     |
 | `list_folders`    | List folders and how many boards each holds                    |
 | `get_board`       | Read a board's elements                                        |
+| `get_image`       | Look at an image on a board                                    |
 | `create_board`    | Create a board, optionally in a folder and with elements on it |
 | `rename_board`    | Rename a board                                                 |
 | `move_board`      | Move a board into or out of a folder                           |
 | `create_folder`   | Create a folder                                                |
-| `add_elements`    | Draw shapes, text and arrows on a board                        |
-| `update_elements` | Change elements' position, size, text or style                 |
+| `add_elements`    | Draw shapes, text, arrows, images, embeds and frames           |
+| `update_elements` | Move, resize, restyle, re-label, link, crop or re-frame        |
 | `delete_elements` | Delete elements, along with their labels                       |
+
+Assistants can place images from a public URL, base64 data or SVG markup they write (up to
+4 MB, the same limit the board has for people). The server downloads URL images itself and
+refuses private and loopback addresses, so a board can't be used to reach your internal network.
+Embeds play live for the sites Excalidraw allows (YouTube, Vimeo, Figma, X, GitHub gists, …).
 
 ## ⬆️ Upgrading from 1.x
 
