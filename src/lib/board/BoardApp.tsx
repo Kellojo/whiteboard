@@ -1,10 +1,26 @@
 import { useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Excalidraw, MainMenu, WelcomeScreen } from '@excalidraw/excalidraw';
+import {
+	CaptureUpdateAction,
+	convertToExcalidrawElements,
+	Excalidraw,
+	MainMenu,
+	WelcomeScreen
+} from '@excalidraw/excalidraw';
+import type {
+	BinaryFileData,
+	DataURL,
+	ExcalidrawImperativeAPI,
+	NormalizedZoomValue
+} from '@excalidraw/excalidraw/types';
+import type { FileId } from '@excalidraw/excalidraw/element/types';
 import '@excalidraw/excalidraw/index.css';
 import type { Peer } from '$lib/collab/protocol.js';
 import type { ConnectionStatus } from './connection.js';
 import type { BoardSync } from './sync.js';
+import { LIVE_MAP_KEY, LiveMapLayer, liveMapFromView, liveMapScale } from './live-map.js';
+import type { MapView } from './map.js';
+import { addToolsMenuItems } from './tools-menu.js';
 
 // Fonts are served from our own origin (scripts/copy-excalidraw-assets.js).
 window.EXCALIDRAW_ASSET_PATH = '/excalidraw-assets/';
@@ -19,9 +35,19 @@ export interface BoardAppProps {
 	onBack: () => void;
 	onRename: () => void;
 	onShare: () => void;
+	/** Opens the map dialog: a snapshot image, or a live map that sharpens as you zoom. */
+	onAddMap: (kind: 'image' | 'live') => void;
 	/** Server-side .excalidraw download of this board. */
 	downloadUrl: string;
 }
+
+const svg = (path: string, size = 16) =>
+	`<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+
+const MAP_PATH =
+	'M14.1 5.6 9.9 3.5a2 2 0 0 0-1.8 0L3.6 5.7A1 1 0 0 0 3 6.6v12.8a1 1 0 0 0 1.4.9l3.7-1.9a2 2 0 0 1 1.8 0l4.2 2.1a2 2 0 0 0 1.8 0l4.5-2.2a1 1 0 0 0 .6-.9V4.6a1 1 0 0 0-1.4-.9l-3.7 1.9a2 2 0 0 1-1.8 0ZM15 5.8v15M9 3.2v15';
+const GLOBE_PATH =
+	'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18';
 
 const icon = (path: string) => (
 	<svg
@@ -100,7 +126,12 @@ function TopRight({ props, isMobile }: { props: BoardAppProps; isMobile: boolean
 	);
 }
 
-function BoardApp(props: BoardAppProps) {
+interface InternalProps {
+	onApi: (api: ExcalidrawImperativeAPI) => void;
+	liveMaps: LiveMapLayer;
+}
+
+function BoardApp(props: BoardAppProps & InternalProps) {
 	const { sync } = props;
 	// Excalidraw reads initialData once; keep the same promise across re-renders.
 	const initialData = useMemo(() => sync.initialData, [sync]);
@@ -112,7 +143,10 @@ function BoardApp(props: BoardAppProps) {
 	return (
 		<div className="relative size-full">
 		<Excalidraw
-			excalidrawAPI={(api) => sync.attach(api)}
+			excalidrawAPI={(api) => {
+				sync.attach(api);
+				props.onApi(api);
+			}}
 			initialData={initialData}
 			isCollaborating
 			theme={props.theme}
@@ -120,6 +154,7 @@ function BoardApp(props: BoardAppProps) {
 			autoFocus
 			onChange={(elements, appState, files) => {
 				sync.handleChange(elements, appState, files);
+				props.liveMaps.update(elements, appState);
 				if (appState.theme !== reportedTheme.current) {
 					reportedTheme.current = appState.theme;
 					if (appState.theme !== props.theme) props.onThemeChange(appState.theme);
@@ -190,13 +225,134 @@ function BoardApp(props: BoardAppProps) {
 	);
 }
 
+/** Excalidraw names files by content hash; crypto.subtle is missing on plain-http hosts. */
+async function fileIdFor(dataURL: string): Promise<FileId> {
+	if (crypto.subtle) {
+		const digest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(dataURL));
+		return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('') as FileId;
+	}
+	return Array.from({ length: 40 }, () => Math.floor(Math.random() * 16).toString(16)).join('') as FileId;
+}
+
+export interface InsertImage {
+	dataURL: string;
+	mimeType: string;
+	/** Size in screen pixels: it looks this big at the current zoom (shrunk to fit the view). */
+	width: number;
+	height: number;
+}
+
+/**
+ * Places an image in the middle of the current view and selects it. The file
+ * reaches the server through the usual sync (BoardSync uploads new files).
+ */
+async function insertImage(api: ExcalidrawImperativeAPI, image: InsertImage): Promise<void> {
+	const id = await fileIdFor(image.dataURL);
+	api.addFiles([
+		{
+			id,
+			mimeType: image.mimeType,
+			dataURL: image.dataURL as DataURL,
+			created: Date.now()
+		} as BinaryFileData
+	]);
+	const fit = fitToView(api, image.width, image.height);
+	const w = image.width * fit;
+	const h = image.height * fit;
+	const [element] = convertToExcalidrawElements([
+		{ type: 'image', fileId: id, status: 'saved', ...centered(api, w, h), width: w, height: h }
+	]);
+	addAndSelect(api, element);
+}
+
+/** Scene units per screen pixel that keep a w×h (screen px) item within most of the view. */
+function fitToView(api: ExcalidrawImperativeAPI, w: number, h: number): number {
+	const { zoom, width, height } = api.getAppState();
+	return Math.min(1, (0.8 * width) / w, (0.8 * height) / h) / zoom.value;
+}
+
+/** Top-left corner that centres a w×h (scene units) element in the view. */
+function centered(api: ExcalidrawImperativeAPI, w: number, h: number): { x: number; y: number } {
+	const { scrollX, scrollY, zoom, width, height } = api.getAppState();
+	return { x: width / 2 / zoom.value - scrollX - w / 2, y: height / 2 / zoom.value - scrollY - h / 2 };
+}
+
+function addAndSelect(
+	api: ExcalidrawImperativeAPI,
+	element: ReturnType<typeof convertToExcalidrawElements>[number]
+): void {
+	api.updateScene({
+		elements: [...api.getSceneElementsIncludingDeleted(), element],
+		appState: { selectedElementIds: { [element.id]: true } },
+		captureUpdate: CaptureUpdateAction.IMMEDIATELY
+	});
+}
+
+/**
+ * Places a live map for the view picked in the dialog: a frame whose inside shows
+ * OpenStreetMap tiles (see live-map.ts). It's enlarged so 100% zoom is street level
+ * (liveMapScale); the board then zooms out so the whole map shows, as it looked in
+ * the dialog, and zooming in on a city gets you to the scale notes are made for.
+ */
+function insertLiveMap(api: ExcalidrawImperativeAPI, view: MapView): void {
+	const viewport = api.getAppState();
+	const { data, width, height } = liveMapFromView(view, liveMapScale(view, viewport));
+	const [element] = convertToExcalidrawElements([
+		{
+			type: 'rectangle',
+			...centered(api, width, height),
+			width,
+			height,
+			strokeColor: '#868e96',
+			backgroundColor: 'transparent',
+			// Thick enough to grab at the zoomed-out view the map opens in.
+			strokeWidth: 4,
+			roughness: 0,
+			roundness: null,
+			customData: { [LIVE_MAP_KEY]: data }
+		}
+	]);
+	addAndSelect(api, element);
+	// Zoom out until the whole map shows (fitToViewport alone undershoots).
+	const zoom = Math.max(0.1, Math.min(1, (0.9 * viewport.width) / width, (0.9 * viewport.height) / height));
+	api.updateScene({
+		appState: {
+			zoom: { value: zoom as NormalizedZoomValue },
+			scrollX: viewport.width / 2 / zoom - (element.x + width / 2),
+			scrollY: viewport.height / 2 / zoom - (element.y + height / 2)
+		},
+		captureUpdate: CaptureUpdateAction.NEVER
+	});
+}
+
 /** Mounts the board into a DOM node; the Svelte page drives it through update(). */
 export function mountBoard(target: HTMLElement, props: BoardAppProps) {
 	const root = createRoot(target);
-	const render = (next: BoardAppProps) => root.render(<BoardApp {...next} />);
+	let api: ExcalidrawImperativeAPI | null = null;
+	let current = props;
+	const onApi = (next: ExcalidrawImperativeAPI) => (api = next);
+	const liveMaps = new LiveMapLayer(target);
+	const render = (next: BoardAppProps) => {
+		current = next;
+		root.render(<BoardApp {...next} onApi={onApi} liveMaps={liveMaps} />);
+	};
 	render(props);
+	const removeTools = addToolsMenuItems(target, [
+		{ label: 'Map image', icon: svg(MAP_PATH), onSelect: () => current.onAddMap('image') },
+		{ label: 'Live map', icon: svg(GLOBE_PATH), onSelect: () => current.onAddMap('live') }
+	]);
+	const ready = () => {
+		if (!api) throw new Error('The board is still loading');
+		return api;
+	};
 	return {
 		update: render,
-		destroy: () => root.unmount()
+		insertImage: (image: InsertImage) => insertImage(ready(), image),
+		insertLiveMap: (view: MapView) => insertLiveMap(ready(), view),
+		destroy: () => {
+			removeTools();
+			liveMaps.destroy();
+			root.unmount();
+		}
 	};
 }

@@ -8,6 +8,8 @@
 	import type { Peer } from '$lib/collab/protocol.js';
 	import type { ConnectionStatus } from '$lib/board/connection.js';
 	import RenameDialog from '$lib/components/app/boards/RenameDialog.svelte';
+	import MapDialog from '$lib/components/app/board/MapDialog.svelte';
+	import type { MapView } from '$lib/board/map.js';
 
 	let { data } = $props();
 
@@ -18,11 +20,31 @@
 	let peers = $state<Peer[]>([]);
 	let loading = $state(true);
 	let renameOpen = $state(false);
+	let mapOpen = $state(false);
+	let mapKind = $state<'image' | 'live'>('image');
 
 	const theme = $derived(mode.current === 'dark' ? 'dark' : 'light');
 
 	let update: ((props: import('$lib/board/BoardApp').BoardAppProps) => void) | null = null;
 	let buildProps: (() => import('$lib/board/BoardApp').BoardAppProps) | null = null;
+	let board: Pick<ReturnType<typeof import('$lib/board/BoardApp').mountBoard>, 'insertImage' | 'insertLiveMap'> | null =
+		null;
+
+	async function placeMap(view: MapView) {
+		if (!board) throw new Error('The board is still loading');
+		if (mapKind === 'live') {
+			board.insertLiveMap(view);
+			return;
+		}
+		const { renderMap } = await import('$lib/board/map.js');
+		let image;
+		try {
+			image = await renderMap(view);
+		} catch {
+			throw new Error('The map could not be loaded. Check your connection and try again.');
+		}
+		await board.insertImage({ ...image, width: view.width, height: view.height });
+	}
 
 	async function share() {
 		try {
@@ -66,10 +88,15 @@
 					onBack: () =>
 						void goto(data.board.folderId ? `/?folder=${data.board.folderId}` : '/'),
 					onRename: () => (renameOpen = true),
-					onShare: share
+					onShare: share,
+					onAddMap: (kind) => {
+						mapKind = kind;
+						mapOpen = true;
+					}
 				});
-				const board = mountBoard(container, buildProps());
-				update = board.update;
+				const mounted = mountBoard(container, buildProps());
+				update = mounted.update;
+				board = mounted;
 				// Images over Excalidraw's 4 MB limit are shrunk before it sees them.
 				let shrinkToast: string | number | undefined;
 				const stopImages = handleLargeImages(container, {
@@ -82,7 +109,7 @@
 				cleanup = () => {
 					stopImages();
 					sync.stop();
-					board.destroy();
+					mounted.destroy();
 				};
 			}
 		);
@@ -90,6 +117,7 @@
 		return () => {
 			destroyed = true;
 			update = null;
+			board = null;
 			cleanup();
 		};
 	});
@@ -122,3 +150,5 @@
 		name = board.name;
 	}}
 />
+
+<MapDialog bind:open={mapOpen} kind={mapKind} onplace={placeMap} />

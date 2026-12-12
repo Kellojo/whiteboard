@@ -293,6 +293,32 @@
 .excalidraw.theme--dark .board-share {
 	box-shadow: var(--shadow-island), 0 0 0 1px oklch(1 0 0 / 14%);
 }
+/* Live maps (src/lib/board/live-map.ts): OpenStreetMap tiles under the board's canvas. */
+.board-live-maps,
+.board-live-maps-background {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+.board-live-maps {
+	overflow: hidden;
+}
+/* The canvas is filtered in dark mode, so the colour painted in its place must be too. */
+.excalidraw.theme--dark .board-live-maps-background {
+	filter: var(--theme-filter);
+}
+.board-live-map {
+	position: absolute;
+	top: 0;
+	left: 0;
+	overflow: hidden;
+	transform-origin: center;
+}
+.board-live-map img {
+	position: absolute;
+	max-width: none;
+	user-select: none;
+}
 /* Connection trouble: a tinted, bordered pill that holds up on any canvas colour.
    Desktop: under the top-right controls. Phones: centred under the toolbar. */
 .board-status {

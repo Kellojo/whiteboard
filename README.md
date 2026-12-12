@@ -179,6 +179,11 @@ The repository's `docker-compose.yml` builds the image from source instead of pu
 
 - 🖼️ **Images on the server.** Stored once per board. Large drops and pastes are downscaled
   in the browser instead of being rejected.
+- 🗺️ **Maps.** From the toolbar's "More tools" menu, search a place and frame it. A *live map*
+  stays sharp as you zoom in, down to street level, with your notes and arrows on top; a *map
+  image* is a snapshot you can crop and export. Map tiles and place search come from
+  OpenStreetMap. Live maps are drawn in the browser, so image exports and board previews show
+  only their frame.
 - 🔗 **Share by link.** Copy a board's URL and send it to anyone with an account.
 - 🌗 **Light and dark mode.**
 - 🧹 **Self-maintaining.** Database migrations run on startup.
